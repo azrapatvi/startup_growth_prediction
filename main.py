@@ -9,7 +9,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables.history import RunnableWithMessageHistory
 from langchain_groq import ChatGroq
 
-st.set_page_config(page_title="Startup Investor Bot", page_icon="🦈", layout="centered")
+st.set_page_config(page_title="Startup Growth Advisor", layout="centered")
 
 # ------------------------------------------------------------------
 # UI STYLE
@@ -34,7 +34,6 @@ APP_CSS = """
     border: 1px solid rgba(255,255,255,0.12);
     box-shadow: 0 10px 40px rgba(0,0,0,0.35);
 }
-.hero .emoji {font-size: 3rem; line-height: 1;}
 .hero h1 {
     margin: .4rem 0 .2rem 0; font-size: 2.1rem; font-weight: 800;
     background: linear-gradient(90deg, #7cc4ff, #6ef0c8);
@@ -87,7 +86,7 @@ def hero(title, subtitle, badges=None):
     if badges:
         badge_html = '<div class="badges">' + "".join(f'<span class="badge">{b}</span>' for b in badges) + "</div>"
     st.markdown(
-        f"""<div class="hero"><div class="emoji">🦈</div><h1>{title}</h1><p>{subtitle}</p>{badge_html}</div>""",
+        f"""<div class="hero"><h1>{title}</h1><p>{subtitle}</p>{badge_html}</div>""",
         unsafe_allow_html=True,
     )
 
@@ -112,12 +111,12 @@ if "session_id" not in st.session_state:
 # ------------------------------------------------------------------
 if not st.session_state.groq_api_key:
     hero(
-        "Startup Investor Bot",
-        "Get an honest, Shark Tank style review of your startup.",
-        ["Honest verdict", "Growth estimate", "Action plan"],
+        "Startup Growth Advisor",
+        "An independent review of your startup's growth potential.",
+        ["Clear verdict", "Growth estimate", "Action plan"],
     )
     st.markdown(
-        """<div class="card"><h3>🔑 Enter your Groq API key</h3>
+        """<div class="card"><h3>Enter your Groq API key</h3>
         <p>This app uses your own Groq key, so your usage stays under your account.
         The key is kept only in this browser session and is never saved.</p></div>""",
         unsafe_allow_html=True,
@@ -319,11 +318,21 @@ def ask(question):
     return response.content
 
 
+def ask_with_retry(question):
+    # the model sometimes returns an empty message; try once more before giving up
+    reply = ask(question)
+    if not str(reply).strip():
+        reply = ask(question)
+    if not str(reply).strip():
+        reply = "I did not get a response from the model. Please send your message again."
+    return reply
+
+
 # ------------------------------------------------------------------
 # SIDEBAR
 # ------------------------------------------------------------------
 with st.sidebar:
-    st.markdown("### 🦈 Startup Investor Bot")
+    st.markdown("### Startup Growth Advisor")
     if st.session_state.startup_details:
         d = st.session_state.startup_details[0]
         st.markdown(f"**{d.get('startup_name', '')}**")
@@ -332,12 +341,12 @@ with st.sidebar:
         st.markdown(f"- Stage: {d.get('stage', '-')}")
         st.markdown(f"- Team: {d.get('team_size', '-')}")
         st.markdown(f"- Customers: {d.get('customer_count', '-')}")
-    if st.button("🔄 Start over (new startup)"):
+    if st.button("Start over (new startup)"):
         for k in ("startup_details", "messages", "store"):
             st.session_state.pop(k, None)
         st.session_state.session_id = str(uuid.uuid4())
         st.rerun()
-    if st.button("🔑 Change API key"):
+    if st.button("Change API key"):
         st.session_state.groq_api_key = ""
         st.rerun()
 
@@ -348,12 +357,12 @@ with st.sidebar:
 if st.session_state.startup_details is None:
     hero(
         "Tell us about your startup",
-        "Fill in the details. The investor will read them and start the conversation.",
-        ["Takes 2 minutes"],
+        "Fill in the details. The advisor will review them and start the conversation.",
+        ["Takes about 2 minutes"],
     )
 
     with st.form("startup_form"):
-        st.markdown("#### 🏢 Basics")
+        st.markdown("#### Basics")
         c1, c2 = st.columns(2)
         startup_name = c1.text_input("Startup name", "GreenBasket")
         founder_name = c2.text_input("Founder name", "Amit Sharma")
@@ -366,7 +375,7 @@ if st.session_state.startup_details is None:
         stage = c2.selectbox("Stage", ["Idea", "MVP", "Early Traction", "Growth", "Scale"], index=3)
         team_size = c3.number_input("Team size", min_value=1, value=8, step=1)
 
-        st.markdown("#### 💡 Idea")
+        st.markdown("#### Idea")
         problem_statement = st.text_area("Problem statement", "Customers struggle to find fresh and affordable farm produce.")
         solution_description = st.text_area("Solution", "A digital marketplace connecting farmers directly with customers.")
         target_market = st.text_input("Target market", "Urban households and local farmers")
@@ -374,7 +383,7 @@ if st.session_state.startup_details is None:
         business_model = c1.text_input("Business model", "M2C marketplace")
         revenue_model = c2.text_input("Revenue model", "Commission per trip")
 
-        st.markdown("#### 💰 Numbers (in ₹)")
+        st.markdown("#### Numbers (in ₹)")
         c1, c2, c3 = st.columns(3)
         monthly_revenue = c1.number_input("Monthly revenue", min_value=0, value=250000, step=1000)
         mrr = c2.number_input("MRR", min_value=0, value=250000, step=1000)
@@ -383,7 +392,7 @@ if st.session_state.startup_details is None:
         funding_raised = c1.number_input("Funding raised", min_value=0, value=1500000, step=10000)
         customer_count = c2.number_input("Customer count", min_value=0, value=1200, step=1)
 
-        st.markdown("#### 📄 Legal and team")
+        st.markdown("#### Legal and team")
         c1, c2 = st.columns(2)
         registration_type = c1.selectbox(
             "Registration type",
@@ -392,7 +401,7 @@ if st.session_state.startup_details is None:
         gst_number = c2.text_input("GST number (leave empty if none)", "")
         cofounder_names = st.text_input("Co-founder names (comma separated, empty if none)", "Rahul Sharma")
 
-        st.markdown("#### 📅 Dates")
+        st.markdown("#### Dates")
         c1, c2, c3 = st.columns(3)
         founded_date = c1.date_input("Founded on", date(2024, 6, 15))
         incubation_start_date = c2.date_input("Incubation start", date(2025, 1, 1))
@@ -401,7 +410,7 @@ if st.session_state.startup_details is None:
 
         language = st.selectbox("Chat language", ["English", "Hinglish", "Hindi", "Marathi"])
 
-        submitted = st.form_submit_button("🦈 Submit to the investor")
+        submitted = st.form_submit_button("Submit for review")
 
     if submitted:
         if not startup_name.strip():
@@ -470,8 +479,8 @@ if st.session_state.startup_details is None:
             )
 
         try:
-            with st.spinner("The investor is reading your details..."):
-                first_reply = ask(trigger)
+            with st.spinner("Reviewing your details..."):
+                first_reply = ask_with_retry(trigger)
         except Exception as e:
             st.session_state.startup_details = None
             st.error(f"Could not reach the model: {e}")
@@ -486,23 +495,23 @@ if st.session_state.startup_details is None:
 # STEP 3 - CHAT
 # ------------------------------------------------------------------
 name = st.session_state.startup_details[0].get("startup_name", "your startup")
-hero(f"Investor review: {name}", "Answer the investor's questions below.")
+hero(f"Review: {name}", "Answer the advisor's questions below.")
 
 for m in st.session_state.messages:
-    with st.chat_message(m["role"], avatar="🦈" if m["role"] == "assistant" else "🧑‍💼"):
+    with st.chat_message(m["role"]):
         st.markdown(m["content"])
 
 question = st.chat_input("Type your reply...")
 if question and question.strip():
     question = question.strip()
     st.session_state.messages.append({"role": "user", "content": question})
-    with st.chat_message("user", avatar="🧑‍💼"):
+    with st.chat_message("user"):
         st.markdown(question)
 
-    with st.chat_message("assistant", avatar="🦈"):
+    with st.chat_message("assistant"):
         try:
             with st.spinner("Thinking..."):
-                reply = ask(question)
+                reply = ask_with_retry(question)
         except Exception as e:
             reply = f"Sorry, something went wrong: {e}"
         st.markdown(reply)
